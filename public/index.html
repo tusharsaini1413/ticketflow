@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TicketFlow</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a14;--surface:#141428;--surface2:#1e1e3a;--accent:#e94560;--green:#00c853;--amber:#ffab00;--text:#eee;--muted:#888;--red:#ff1744;--blue:#448aff;--border:#2a2a4a}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+a{color:var(--blue);text-decoration:none}
+
+/* Header */
+.header{background:linear-gradient(135deg,#141428,#16213e);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.logo{font-size:22px;font-weight:700;cursor:pointer}.logo span{color:var(--accent)}
+.header-right{display:flex;gap:10px;align-items:center}
+.badge{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-green{background:rgba(0,200,83,.15);color:var(--green)}
+.badge-blue{background:rgba(68,138,255,.15);color:var(--blue)}
+
+/* Main */
+.main{max-width:1100px;margin:0 auto;padding:24px}
+
+/* ── EVENT LISTING PAGE ── */
+.page{display:none}.page.active{display:block}
+.section-title{font-size:20px;font-weight:600;margin-bottom:16px}
+.events-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px}
+.event-card{background:var(--surface);border-radius:14px;overflow:hidden;cursor:pointer;transition:transform .2s,box-shadow .2s;border:1px solid var(--border)}
+.event-card:hover{transform:translateY(-4px);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.event-card img{width:100%;height:160px;object-fit:cover}
+.event-card-body{padding:16px}
+.event-card-title{font-size:16px;font-weight:700;margin-bottom:6px}
+.event-card-venue{font-size:13px;color:var(--muted);margin-bottom:8px}
+.event-card-footer{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.event-card-price{font-size:18px;font-weight:700;color:var(--green)}
+.event-card-seats{font-size:12px;color:var(--muted)}
+.category-tag{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:600;text-transform:uppercase;margin-bottom:8px}
+.cat-concert{background:rgba(233,69,96,.15);color:var(--accent)}
+.cat-sports{background:rgba(68,138,255,.15);color:var(--blue)}
+.cat-comedy{background:rgba(255,171,0,.15);color:var(--amber)}
+
+/* ── EVENT DETAIL / BOOKING PAGE ── */
+.back-btn{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:14px;cursor:pointer;margin-bottom:16px;padding:6px 0}
+.back-btn:hover{color:var(--text)}
+.event-hero{display:flex;gap:24px;margin-bottom:24px;flex-wrap:wrap}
+.event-hero-img{width:320px;height:200px;object-fit:cover;border-radius:12px;flex-shrink:0}
+.event-hero-info{flex:1;min-width:250px}
+.event-hero-title{font-size:28px;font-weight:700;margin-bottom:8px}
+.event-hero-meta{color:var(--muted);font-size:13px;display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.event-hero-desc{font-size:14px;color:#bbb;line-height:1.6}
+.event-hero-price{font-size:24px;font-weight:700;color:var(--green);margin-top:12px}
+
+/* Screen */
+.screen{text-align:center;margin:20px 0 12px}
+.screen-bar{width:50%;max-width:350px;height:3px;background:linear-gradient(90deg,transparent,var(--accent),transparent);margin:0 auto 6px;border-radius:2px}
+.screen-label{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:2px}
+
+/* Seat grid */
+.seat-section{max-width:600px;margin:0 auto}
+.seat-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;justify-content:center}
+.seat-row-label{width:24px;text-align:center;color:var(--muted);font-size:12px;font-weight:600}
+.seat{width:52px;height:42px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;font-weight:600;font-size:13px;border:1.5px solid transparent;position:relative}
+.seat.available{background:rgba(0,200,83,.1);border-color:rgba(0,200,83,.25);color:var(--green)}
+.seat.available:hover{background:rgba(0,200,83,.22);border-color:var(--green);transform:scale(1.08)}
+.seat.booked{background:rgba(255,23,68,.1);border-color:rgba(255,23,68,.15);color:var(--red);cursor:not-allowed;opacity:.5}
+.seat.selected{background:rgba(68,138,255,.2);border-color:var(--blue);color:var(--blue);transform:scale(1.08);box-shadow:0 0 16px rgba(68,138,255,.25)}
+.seat .vtag{position:absolute;top:2px;right:4px;font-size:8px;color:var(--muted);opacity:.5}
+
+/* Legend */
+.legend{display:flex;gap:16px;justify-content:center;margin:16px 0 24px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.legend-dot{width:12px;height:12px;border-radius:3px}
+
+/* Booking panel */
+.book-panel{background:var(--surface);border-radius:14px;padding:20px;margin-bottom:20px}
+.panel-title{font-size:16px;font-weight:600;margin-bottom:12px}
+.book-actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{padding:10px 20px;border-radius:8px;border:none;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-accent{background:var(--accent);color:#fff}.btn-accent:hover:not(:disabled){background:#d63851}
+.btn-blue{background:var(--blue);color:#fff}.btn-blue:hover:not(:disabled){background:#3375e8}
+.btn-dark{background:var(--surface2);color:var(--text);border:1px solid var(--border)}.btn-dark:hover:not(:disabled){background:#2a2a4a}
+.btn-orange{background:linear-gradient(135deg,#ff6f00,#ff8f00);color:#fff}
+
+/* Status */
+.status{margin-top:12px;padding:10px 14px;border-radius:8px;font-size:13px;display:none;animation:slideIn .3s}
+.status.show{display:block}
+@keyframes slideIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.status-success{background:rgba(0,200,83,.1);border:1px solid rgba(0,200,83,.25);color:var(--green)}
+.status-error{background:rgba(255,23,68,.1);border:1px solid rgba(255,23,68,.25);color:var(--red)}
+.status-info{background:rgba(68,138,255,.1);border:1px solid rgba(68,138,255,.25);color:var(--blue)}
+
+/* Load test */
+.loadtest-results{margin-top:12px;font-family:'Courier New',monospace;font-size:12px;line-height:1.7;white-space:pre-wrap;max-height:260px;overflow-y:auto;background:var(--bg);padding:14px;border-radius:8px;display:none}
+
+/* My Bookings */
+.bookings-list{display:flex;flex-direction:column;gap:10px}
+.booking-item{background:var(--surface2);padding:14px 18px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.booking-item-left{display:flex;flex-direction:column;gap:2px}
+.booking-event{font-weight:600;font-size:15px}
+.booking-detail{font-size:12px;color:var(--muted)}
+.booking-seat{font-size:14px;font-weight:700;color:var(--blue)}
+
+/* Metrics */
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:10px}
+.metric-card{background:var(--surface2);padding:14px;border-radius:10px;text-align:center}
+.metric-value{font-size:24px;font-weight:700}
+.metric-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+
+.footer{text-align:center;padding:20px;color:var(--muted);font-size:11px;margin-top:20px}
+@media(max-width:600px){.event-hero{flex-direction:column}.event-hero-img{width:100%;height:180px}.book-actions{flex-direction:column}.btn{justify-content:center}.seat{width:44px;height:36px;font-size:11px}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo" onclick="showPage('listing')">Ticket<span>Flow</span></div>
+  <div class="header-right">
+    <span class="badge badge-green" id="api-status">● Connected</span>
+    <button class="btn btn-dark" style="padding:6px 14px;font-size:12px" onclick="showPage('bookings')">My Bookings</button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- PAGE: EVENT LISTING -->
+  <div class="page active" id="page-listing">
+    <div class="section-title">🎬 Live Events</div>
+    <div class="events-grid" id="events-grid"></div>
+
+    <div style="margin-top:28px">
+      <div class="section-title">🚀 Concurrency Lab</div>
+      <div class="book-panel">
+        <p style="color:var(--muted);font-size:13px;margin-bottom:12px">Fire 20 simultaneous requests at one seat — watch the database locking prevent double bookings</p>
+        <div class="book-actions">
+          <button class="btn btn-orange" onclick="runLoadTest(20,'pessimistic')">🔒 20 Users → Pessimistic</button>
+          <button class="btn btn-orange" onclick="runLoadTest(20,'optimistic')">⚡ 20 Users → Optimistic</button>
+          <button class="btn btn-dark" onclick="resetAll()">♻️ Reset All Data</button>
+        </div>
+        <div class="loadtest-results" id="loadtest-results"></div>
+      </div>
+    </div>
+
+    <div style="margin-top:20px">
+      <div class="section-title">📊 Server Metrics</div>
+      <div class="metrics-grid" id="metrics-grid">
+        <div class="metric-card"><div class="metric-value" id="m-total">-</div><div class="metric-label">Requests</div></div>
+        <div class="metric-card"><div class="metric-value" style="color:var(--green)" id="m-book">-</div><div class="metric-label">Booked</div></div>
+        <div class="metric-card"><div class="metric-value" style="color:var(--red)" id="m-conf">-</div><div class="metric-label">Conflicts</div></div>
+        <div class="metric-card"><div class="metric-value" style="color:var(--blue)" id="m-lat">-</div><div class="metric-label">Avg Latency</div></div>
+        <div class="metric-card"><div class="metric-value" style="color:var(--amber)" id="m-up">-</div><div class="metric-label">Uptime</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE: EVENT DETAIL -->
+  <div class="page" id="page-detail">
+    <div class="back-btn" onclick="showPage('listing')">← Back to events</div>
+    <div class="event-hero" id="event-hero"></div>
+    <div class="screen"><div class="screen-bar"></div><div class="screen-label">Stage / Field</div></div>
+    <div class="seat-section" id="seat-section"></div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(0,200,83,.3);border:1px solid var(--green)"></div> Available</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(255,23,68,.3);border:1px solid var(--red)"></div> Booked</div>
+      <div class="legend-item"><div class="legend-dot" style="background:rgba(68,138,255,.3);border:1px solid var(--blue)"></div> Selected</div>
+    </div>
+    <div class="book-panel">
+      <div class="panel-title">🎟️ Book Selected Seat</div>
+      <div id="selected-info" style="color:var(--muted);font-size:13px;margin-bottom:10px">Click an available seat above</div>
+      <div class="book-actions">
+        <button class="btn btn-accent" id="btn-pess" disabled onclick="bookSeat('pessimistic')">🔒 Pessimistic Lock</button>
+        <button class="btn btn-blue" id="btn-opt" disabled onclick="bookSeat('optimistic')">⚡ Optimistic Lock</button>
+        <button class="btn btn-dark" onclick="loadEventDetail(currentEventId)">🔄 Refresh</button>
+      </div>
+      <div class="status" id="book-status"></div>
+    </div>
+  </div>
+
+  <!-- PAGE: MY BOOKINGS -->
+  <div class="page" id="page-bookings">
+    <div class="back-btn" onclick="showPage('listing')">← Back to events</div>
+    <div class="section-title">🎫 My Bookings</div>
+    <div class="bookings-list" id="bookings-list"></div>
+  </div>
+
+</div>
+
+<div class="footer">TicketFlow — Built with Node.js · PostgreSQL · Kafka · by Tushar Saini</div>
+
+<script>
+const API='';
+let currentEventId=null, selectedSeat=null, allEvents=[];
+
+// ── Navigation ──
+function showPage(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  if(p==='listing'){loadEvents();loadMetrics();}
+  if(p==='bookings')loadBookings();
+}
+
+// ── Load Events ──
+async function loadEvents(){
+  try{
+    const r=await fetch(API+'/api/events');
+    allEvents=await r.json();
+    const g=document.getElementById('events-grid');
+    g.innerHTML='';
+    allEvents.forEach(ev=>{
+      const avail=parseInt(ev.available_seats)||0;
+      const total=parseInt(ev.total_seats)||avail+parseInt(ev.booked_seats||0);
+      const catClass=ev.category==='sports'?'cat-sports':ev.category==='comedy'?'cat-comedy':'cat-concert';
+      const card=document.createElement('div');
+      card.className='event-card';
+      card.onclick=()=>{currentEventId=ev.id;showPage('detail');loadEventDetail(ev.id);};
+      card.innerHTML=`
+        <img src="${ev.image_url||'https://images.unsplash.com/photo-1540039155733-5bb30b53aa14?w=800'}" alt="${ev.name}" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 400 160%22><rect fill=%22%23222%22 width=%22400%22 height=%22160%22/><text x=%22200%22 y=%2285%22 fill=%22%23666%22 text-anchor=%22middle%22 font-size=%2218%22>🎫 ${ev.name}</text></svg>'">
+        <div class="event-card-body">
+          <span class="category-tag ${catClass}">${ev.category}</span>
+          <div class="event-card-title">${ev.name}</div>
+          <div class="event-card-venue">📍 ${ev.venue}</div>
+          <div class="event-card-venue">📅 ${new Date(ev.event_time).toLocaleDateString('en-IN',{weekday:'short',month:'short',day:'numeric',year:'numeric'})}</div>
+          <div class="event-card-footer">
+            <div class="event-card-price">₹${Number(ev.price).toLocaleString('en-IN')}</div>
+            <div class="event-card-seats">${avail}/${total} seats left</div>
+          </div>
+        </div>`;
+      g.appendChild(card);
+    });
+    document.getElementById('api-status').textContent='● Connected';
+    document.getElementById('api-status').className='badge badge-green';
+  }catch(e){
+    document.getElementById('api-status').textContent='● Disconnected';
+    document.getElementById('api-status').className='badge';
+    document.getElementById('api-status').style.cssText='background:rgba(255,23,68,.15);color:var(--red)';
+  }
+}
+
+// ── Event Detail ──
+async function loadEventDetail(id){
+  selectedSeat=null;
+  const r=await fetch(API+'/api/events/'+id+'/seats');
+  const data=await r.json();
+  const ev=data;
+
+  document.getElementById('event-hero').innerHTML=`
+    <img class="event-hero-img" src="${ev.image_url||''}" onerror="this.style.display='none'">
+    <div class="event-hero-info">
+      <span class="category-tag cat-${ev.category||'concert'}">${ev.category||'event'}</span>
+      <div class="event-hero-title">${ev.name}</div>
+      <div class="event-hero-meta">
+        <span>📍 ${ev.venue}</span>
+        <span>📅 ${new Date(ev.event_time).toLocaleDateString('en-IN',{weekday:'long',month:'long',day:'numeric',year:'numeric'})} · ${new Date(ev.event_time).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</span>
+      </div>
+      <div class="event-hero-desc">${ev.description||''}</div>
+      <div class="event-hero-price">₹${Number(ev.price||0).toLocaleString('en-IN')} per seat</div>
+    </div>`;
+
+  // Group seats by row letter
+  const seats=ev.seats||[];
+  const rows={};
+  seats.forEach(s=>{
+    const row=s.seat_number.replace(/[0-9]/g,'');
+    if(!rows[row])rows[row]=[];
+    rows[row].push(s);
+  });
+
+  const sec=document.getElementById('seat-section');
+  sec.innerHTML='';
+  Object.keys(rows).sort().forEach(row=>{
+    const div=document.createElement('div');
+    div.className='seat-row';
+    div.innerHTML=`<div class="seat-row-label">${row}</div>`;
+    rows[row].sort((a,b)=>{
+      const na=parseInt(a.seat_number.replace(/\D/g,''));
+      const nb=parseInt(b.seat_number.replace(/\D/g,''));
+      return na-nb;
+    }).forEach(s=>{
+      const isSel=selectedSeat&&selectedSeat.id===s.id;
+      const cls=isSel?'selected':s.status;
+      const seat=document.createElement('div');
+      seat.className='seat '+cls;
+      seat.innerHTML=`${s.seat_number}<span class="vtag">v${s.version}</span>`;
+      if(s.status==='available')seat.onclick=()=>selectSeat(s);
+      div.appendChild(seat);
+    });
+    sec.appendChild(div);
+  });
+
+  updateSelectionUI();
+}
+
+function selectSeat(s){
+  selectedSeat=(selectedSeat&&selectedSeat.id===s.id)?null:s;
+  loadEventDetail(currentEventId);
+}
+
+function updateSelectionUI(){
+  const info=document.getElementById('selected-info');
+  const bp=document.getElementById('btn-pess');
+  const bo=document.getElementById('btn-opt');
+  if(selectedSeat){
+    info.innerHTML=`Selected: <strong style="color:var(--blue)">${selectedSeat.seat_number}</strong> — Choose booking method`;
+    bp.disabled=false;bo.disabled=false;
+  }else{
+    info.textContent='Click an available seat above';
+    bp.disabled=true;bo.disabled=true;
+  }
+}
+
+// ── Book ──
+async function bookSeat(mode){
+  if(!selectedSeat)return;
+  const ep=mode==='optimistic'?'/api/book-optimistic':'/api/book';
+  document.getElementById('btn-pess').disabled=true;
+  document.getElementById('btn-opt').disabled=true;
+  try{
+    const r=await fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({userId:1,eventId:currentEventId,seatId:selectedSeat.id,idempotencyKey:`ui-${selectedSeat.id}-${Date.now()}`})});
+    const d=await r.json();
+    if(r.status===201)showStatus(`✅ ${selectedSeat.seat_number} booked! (${mode}, Booking #${d.booking.id})`,'success');
+    else if(r.status===200)showStatus('ℹ️ Duplicate — booking already existed','info');
+    else showStatus(`❌ ${d.error}`,'error');
+  }catch(e){showStatus('❌ '+e.message,'error');}
+  selectedSeat=null;
+  await loadEventDetail(currentEventId);
+}
+
+// ── Bookings ──
+async function loadBookings(){
+  try{
+    const r=await fetch(API+'/api/bookings?userId=1');
+    const list=await r.json();
+    const el=document.getElementById('bookings-list');
+    if(!list.length){el.innerHTML='<p style="color:var(--muted);text-align:center;padding:40px">No bookings yet. Go book some seats!</p>';return;}
+    el.innerHTML='';
+    list.forEach(b=>{
+      const item=document.createElement('div');
+      item.className='booking-item';
+      item.innerHTML=`
+        <div class="booking-item-left">
+          <div class="booking-event">${b.event_name}</div>
+          <div class="booking-detail">📍 ${b.venue} · 📅 ${new Date(b.event_time).toLocaleDateString('en-IN',{month:'short',day:'numeric'})}</div>
+          <div class="booking-detail">Booked ${new Date(b.created_at).toLocaleString('en-IN')}</div>
+        </div>
+        <div style="text-align:right">
+          <div class="booking-seat">${b.seat_number}</div>
+          <div style="color:var(--green);font-weight:700">₹${Number(b.price).toLocaleString('en-IN')}</div>
+        </div>`;
+      el.appendChild(item);
+    });
+  }catch(e){document.getElementById('bookings-list').innerHTML='<p style="color:var(--red)">Could not load bookings</p>';}
+}
+
+// ── Load test ──
+async function runLoadTest(n,mode){
+  const el=document.getElementById('loadtest-results');
+  el.style.display='block';
+  el.textContent=`🚀 Resetting data and firing ${n} concurrent ${mode} requests at seat A1...\n`;
+  try{await fetch(API+'/api/admin/reset',{method:'POST'});el.textContent+='♻️ Data reset.\n';}catch{}
+  await new Promise(r=>setTimeout(r,500));
+  const ep=mode==='optimistic'?'/api/book-optimistic':'/api/book';
+  const res={201:0,409:0,200:0,500:0};
+  const t0=Date.now();
+  const ps=[];
+  for(let i=0;i<n;i++)ps.push(fetch(API+ep,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({userId:1,eventId:1,seatId:1,idempotencyKey:`lt-${mode}-${i}-${Date.now()}`})})
+    .then(r=>{res[r.status]=(res[r.status]||0)+1}).catch(()=>{res[500]++}));
+  await Promise.all(ps);
+  const dur=Date.now()-t0;
+  el.textContent+=`\n━━━ RESULTS (${mode.toUpperCase()}) — ${dur}ms ━━━\n`;
+  el.textContent+=`  ✅ 201 Booked:    ${res[201]||0}\n  🚫 409 Conflict:  ${res[409]||0}\n  🔄 200 Retry:     ${res[200]||0}\n  ❌ 500 Error:     ${res[500]||0}\n\n`;
+  el.textContent+=res[201]===1?`🏆 PASS — 1 winner out of ${n}!\n`:`⚠️ ${res[201]} bookings\n`;
+  loadEvents();loadMetrics();
+}
+
+// ── Reset ──
+async function resetAll(){
+  try{await fetch(API+'/api/admin/reset',{method:'POST'});loadEvents();}catch{}
+}
+
+// ── Metrics ──
+async function loadMetrics(){
+  try{
+    const r=await fetch(API+'/metrics');const d=await r.json();
+    document.getElementById('m-total').textContent=d.requests.total;
+    document.getElementById('m-book').textContent=(d.bookings.pessimistic.success+d.bookings.optimistic.success);
+    document.getElementById('m-conf').textContent=(d.bookings.pessimistic.conflict+d.bookings.optimistic.conflict);
+    document.getElementById('m-lat').textContent=d.latency.avg;
+    document.getElementById('m-up').textContent=d.uptime;
+  }catch{}
+}
+
+function showStatus(msg,type){
+  const el=document.getElementById('book-status');
+  el.className='status show status-'+type;el.textContent=msg;
+  if(type!=='error')setTimeout(()=>{el.className='status'},4000);
+}
+
+setInterval(()=>{if(document.getElementById('page-listing').classList.contains('active'))loadMetrics();},5000);
+loadEvents();loadMetrics();
+</script>
+</body>
+</html>
