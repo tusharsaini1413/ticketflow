@@ -1,22 +1,37 @@
 // src/config/db.js
 const { Pool } = require('pg');
 
-// PRIMARY — all writes (bookings, seat updates) and any read that must be fresh.
-const primaryPool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 20,
-});
+// Managed Postgres providers require TLS; local Docker does not.
+// PGSSL=true forces it on, otherwise we sniff the host.
+function poolConfig(connectionString) {
+  const config = {
+    connectionString,
+    max: parseInt(process.env.PG_POOL_MAX, 10) || 20,
+  };
 
-// REPLICA — read-only queries (event list, seat map).
-// Falls back to the primary if no replica is configured, so the app still
-// runs anywhere (e.g. a hosting provider without replicas).
+  const needsSsl =
+    process.env.PGSSL === 'true' ||
+    /render\.com|neon\.tech|supabase\.co|amazonaws\.com/.test(connectionString || '');
+
+  if (needsSsl) {
+    // Managed providers terminate TLS with their own CA chain.
+    config.ssl = { rejectUnauthorized: false };
+  }
+
+  return config;
+}
+
+// PRIMARY — all writes, and any read that must be fresh.
+const primaryPool = new Pool(poolConfig(process.env.DATABASE_URL));
+
+// REPLICA — read-only queries. Falls back to the primary when no replica is
+// configured, so the app runs unchanged on hosts that don't offer one.
 const hasReplica = Boolean(process.env.DATABASE_URL_REPLICA);
 
 const replicaPool = hasReplica
-  ? new Pool({ connectionString: process.env.DATABASE_URL_REPLICA, max: 20 })
+  ? new Pool(poolConfig(process.env.DATABASE_URL_REPLICA))
   : primaryPool;
 
-// Default export stays the primary pool so existing code keeps working.
 module.exports = primaryPool;
 module.exports.primary = primaryPool;
 module.exports.replica = replicaPool;
