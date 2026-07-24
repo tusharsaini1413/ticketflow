@@ -6,5 +6,6 @@ const router = Router();
 
 router.post('/book', bookingController.bookSeat);
 router.post('/book-optimistic', bookingController.bookSeatOptimistic);
+router.post('/book-multiple', bookingController.bookMultipleSeats);
 
 module.exports = router;

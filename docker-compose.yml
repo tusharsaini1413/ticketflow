@@ -1,4 +1,5 @@
 services:
+  # ─── PRIMARY (writes: bookings, seat updates) ───
   postgres:
     image: postgres:17
     container_name: ticketflow-postgres
@@ -6,16 +7,60 @@ services:
       POSTGRES_USER: ticketflow
       POSTGRES_PASSWORD: ticketflow
       POSTGRES_DB: ticketflow
+    command: >
+      postgres
+      -c wal_level=replica
+      -c max_wal_senders=10
+      -c max_replication_slots=10
+      -c hot_standby=on
     ports:
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./docker/primary-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  # ─── READ REPLICA (reads: event list, seat map) ───
+  postgres-replica:
+    image: postgres:17
+    container_name: ticketflow-postgres-replica
+    user: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ticketflow
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgreplica:/var/lib/postgresql/data
+    entrypoint: >
+      bash -c "
+      if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+        echo '[replica] taking base backup from primary...';
+        rm -rf /var/lib/postgresql/data/*;
+        until pg_basebackup -h postgres -p 5432 -U ticketflow -D /var/lib/postgresql/data -Fp -Xs -R; do
+          echo '[replica] primary not ready, retrying in 3s...';
+          sleep 3;
+        done;
+        chmod 0700 /var/lib/postgresql/data;
+        echo '[replica] base backup complete';
+      fi;
+      echo '[replica] starting in standby mode';
+      exec postgres
+      "
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ticketflow -d ticketflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  # ─── KAFKA (async events) ───
   kafka:
     image: apache/kafka:3.9.2
     container_name: ticketflow-kafka
@@ -46,6 +91,19 @@ services:
       retries: 10
       start_period: 20s
 
+  # ─── REDIS (seat-map cache + virtual queue) ───
+  redis:
+    image: redis:7-alpine
+    container_name: ticketflow-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   pgdata:
+  pgreplica:
   kafkadata:

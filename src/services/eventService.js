@@ -2,15 +2,15 @@
 const eventModel = require('../models/eventModel');
 const seatModel = require('../models/seatModel');
 
-async function listEvents() {
-  return eventModel.getAllEvents();
+async function listEvents(fresh = false) {
+  return eventModel.getAllEvents(fresh);
 }
 
-async function getEventWithSeats(eventId) {
-  const event = await eventModel.getEventById(eventId);
+async function getEventWithSeats(eventId, fresh = false) {
+  const event = await eventModel.getEventById(eventId, fresh);
   if (!event) return null;
 
-  const seats = await seatModel.getSeatsByEventId(eventId);
+  const seats = await seatModel.getSeatsByEventId(eventId, fresh);
   return { ...event, seats };
 }
 
